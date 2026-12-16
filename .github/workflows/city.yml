@@ -1,0 +1,39 @@
+name: Contribution city
+
+on:
+  schedule:
+    - cron: "40 1 * * *"   # daily, 07:10 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - assets/build_city.py
+      - assets/lettering.json
+      - .github/workflows/city.yml
+
+permissions:
+  contents: write
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw the city from the contribution calendar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 assets/build_city.py "${{ github.repository_owner }}"
+
+      - name: Save it if it changed
+        run: |
+          git add assets/city-dark.svg assets/city-light.svg
+          git diff --cached --quiet && { echo "No change today."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: redraw contribution city"
+          for try in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
